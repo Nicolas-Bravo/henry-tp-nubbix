@@ -1,0 +1,17 @@
+# Credenciales
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Locales
+.DS_Store
+CLAUDE.local.md
+.claude/settings.local.json
+
+# data/metrics.jsonl y evals/results/ SÍ se versionan: son evidencia de la entrega

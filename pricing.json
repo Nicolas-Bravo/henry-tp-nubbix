@@ -1,0 +1,13 @@
+{
+  "verified_on": "2026-12-03",
+  "unit": "USD por 1.000.000 de tokens",
+  "sources": {
+    "gemini": "https://ai.google.dev/gemini-api/docs/pricing",
+    "anthropic": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
+  "models": {
+    "gemini-3.1-flash-lite": { "input": 0.25, "output": 1.50 },
+    "claude-haiku-5-5": { "input": 0.10, "output": 0.50 },
+    "mock": { "input": 0.0, "output": 0.0 }
+  }
+}

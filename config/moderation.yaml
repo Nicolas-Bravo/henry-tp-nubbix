@@ -1,0 +1,5 @@
+# Umbrales de moderación (0-1). Valores iniciales, a calibrar con evals (paso 6).
+version: 1
+on_error: flag
+thresholds:
+  default: { flag: 0.5, block: 0.8 }
