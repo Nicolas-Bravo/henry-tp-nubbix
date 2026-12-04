@@ -8,6 +8,8 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from src import metrics
+from src.cache import ResponseCache
+from src.config import model_for
 from src.guardrails import Guardrails, redact_pii
 from src.llm_client import LLMClient
 from src.prompts import Prompt
@@ -124,12 +126,21 @@ def _process(
     return checked
 
 
+_CACHEABLE = ("off", "allow", "trim")  # lo marcado o bloqueado se vuelve a evaluar siempre
+
+
+def _cache_key(cache: ResponseCache, text: str, provider: str, prompt: Prompt, guard: Guardrails | None) -> str:
+    policy = f"{guard.policy['version']}:{guard.use_moderator}" if guard else "off"
+    return cache.key(provider, model_for(provider), prompt.version, prompt.system, prompt.user_template, policy, text)
+
+
 def triage(
     query: str,
     *,
     client: LLMClient,
     prompt: Prompt,
     guard: Guardrails | None = None,
+    cache: ResponseCache | None = None,
     metrics_path: Path | None = metrics.METRICS_FILE,
     max_attempts: int = MAX_CONTRACT_ATTEMPTS,
 ) -> TriageResult:
@@ -145,11 +156,21 @@ def triage(
         )
     usage = _Usage(requested)
     start = time.perf_counter()
-    outcome, result, failure = "ok", None, None
+    outcome, result, failure, cached = "ok", None, None, False
     input_hash = metrics.hash_text((query or "").strip())
     try:
         text = validate_query(query)
-        result = _process(text, client, prompt, usage, max_attempts, guard, request_id, input_hash)
+        key = _cache_key(cache, text, requested, prompt, guard) if cache else None
+        result = cache.get(key) if cache else None
+        if result is not None:
+            cached, usage.model = True, model_for(requested)
+            usage.guardrail = "cached" if guard else "off"  # ya pasó los controles con esta política
+        else:
+            result = _process(text, client, prompt, usage, max_attempts, guard, request_id, input_hash)
+            # lo que respondió el proveedor de respaldo no se guarda a nombre del principal
+            if cache and usage.guardrail in _CACHEABLE and usage.provider == requested:
+                public = result.to_contract() if isinstance(result, ReasonedTriageResponse) else result
+                cache.put(key, public)
     except InvalidQueryError as error:
         outcome, failure = "invalid_query", error
     except ModelRefusalError as error:
@@ -176,6 +197,7 @@ def triage(
         input_hash=input_hash,
         query_chars=len((query or "").strip()),
         guardrail=usage.guardrail,
+        cache_hit=cached,
     )
     if metrics_path is not None:
         metrics.append(record, metrics_path)

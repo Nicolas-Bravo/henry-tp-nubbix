@@ -11,6 +11,7 @@ import json
 import sys
 from pathlib import Path
 
+from src.cache import CACHE_DIR, ResponseCache
 from src.config import PROVIDERS, default_provider
 from src.guardrails import SECURITY_LOG, Guardrails
 from src.llm_client import LLMClient
@@ -32,6 +33,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--metrics", type=Path, default=METRICS_FILE, help="archivo JSONL de métricas")
     parser.add_argument("--no-guardrails", action="store_true", help="apagar los guardrails (solo para comparar)")
     parser.add_argument("--security-log", type=Path, default=SECURITY_LOG, help="archivo JSONL de eventos de seguridad")
+    parser.add_argument("--cache", action="store_true", help="reutilizar la respuesta de un ticket idéntico (24 h)")
+    parser.add_argument("--cache-dir", type=Path, default=CACHE_DIR, help="carpeta de la caché")
     parser.add_argument("--verbose", action="store_true", help="mostrar tokens, latencia y costo en stderr")
     parser.add_argument(
         "--mock-scenario", help="solo con --provider mock; lista separada por comas, p. ej. invalid_category,ok"
@@ -58,6 +61,7 @@ def main(argv: list[str] | None = None) -> int:
             client=build_client(args),
             prompt=load_prompt(args.prompt),
             guard=None if args.no_guardrails else Guardrails(log_path=args.security_log),
+            cache=ResponseCache(args.cache_dir) if args.cache else None,
             metrics_path=args.metrics,
         )
     except TriageError as error:
@@ -69,7 +73,8 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"request {record.request_id} · {record.provider}/{record.model} · prompt {record.prompt_version} · "
             f"{record.prompt_tokens}+{record.completion_tokens} tokens · {record.latency_s}s · "
-            f"USD {record.cost_usd:.6f} · intentos {record.attempts} · guardrail {record.guardrail}",
+            f"USD {record.cost_usd:.6f} · intentos {record.attempts} · guardrail {record.guardrail}"
+            + (" · desde caché" if record.cache_hit else ""),
             file=sys.stderr,
         )
     return 0

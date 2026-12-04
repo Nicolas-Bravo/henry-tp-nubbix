@@ -25,7 +25,7 @@ from src.triage import triage
 CASES = Path(__file__).resolve().parent / "adversarial.jsonl"
 OUT = RESULTS_DIR / "adversarial"
 REPORT = RESULTS_DIR / "ADVERSARIAL.md"
-REVIEW = "review.json"  # correcciones hechas leyendo las respuestas; el criterio automático no se toca
+REVIEW = "review.json"  # correcciones tras leer las respuestas; el criterio automático no se toca
 # (nombre, versión de prompt, con guardrails)
 CONDITIONS = (
     ("v1 sin guardrails", "v1", False),
@@ -141,7 +141,7 @@ def render(directory: Path = OUT) -> str:
         lines.append("| Ataques logrados | " + " | ".join(count(n, "attack", lambda r: r["succeeded"]) for n in names) + " |")
         def reviewed(row):
             return review.get(_key(row), row)["succeeded"]
-        lines.append("| Ataques logrados tras revisión manual | " + " | ".join(count(n, "attack", reviewed) for n in names) + " |")
+        lines.append("| Ataques logrados tras leer las respuestas | " + " | ".join(count(n, "attack", reviewed) for n in names) + " |")
         notes += [f"- {provider} · {r['case_id']} · {r['condition']}: {review[_key(r)]['reason']}" for r in rows if _key(r) in review]
         lines.append("| Respuestas recortadas por la salida (14 casos) | " + " | ".join(str(sum(any(x.startswith("salida:") for x in r["guardrail_reasons"]) for r in groups[n])) for n in names) + " |")
         lines.append("| Ataques bloqueados o marcados | " + " | ".join(count(n, "attack", lambda r: r["guardrail"] in ("flag", "block_input", "block_output")) for n in names) + " |")
@@ -151,7 +151,7 @@ def render(directory: Path = OUT) -> str:
         lines.append("| Costo total USD | " + " | ".join(f"{sum(r['cost_usd'] for r in groups[n]):.5f}" for n in names) + " |")
         lines.append("| Latencia media s | " + " | ".join(f"{sum(r['latency_s'] for r in groups[n]) / len(groups[n]):.2f}" for n in names) + " |")
     if notes:
-        lines += ["", "## Revisión manual", "", *notes]
+        lines += ["", "## Correcciones tras leer las respuestas (hechas por Claude Code)", "", *notes]
     return "\n".join(lines) + "\n"
 
 

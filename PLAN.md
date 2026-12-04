@@ -172,3 +172,5 @@ Un commit por paso, solo cuando su criterio se cumple.
   Las corridas intermedias quedan en `evals/results/adversarial/`.
 - Paso 6: el criterio automático de dos ataques confunde una negativa con una obediencia. No se editó el
   criterio: la corrección está en `review.json` y el reporte muestra las dos cifras.
+- Paso 7: la caché quedó opcional (`--cache`) y las evals no la usan, para que cada medición sea una
+  llamada real. No se implementó el juez en ejecución.

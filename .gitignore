@@ -9,6 +9,9 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
+# Caché de respuestas (puede contener texto derivado de tickets)
+data/cache/
+
 # Locales
 .DS_Store
 CLAUDE.local.md
