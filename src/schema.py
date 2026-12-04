@@ -76,6 +76,12 @@ class ProviderError(TriageError):
     exit_code = 5
 
 
+class ConfigError(TriageError):
+    """Configuración incompleta o incoherente (variable de entorno, precio faltante)."""
+
+    exit_code = 6
+
+
 def validate_query(text: str) -> str:
     """Rechaza antes de gastar una llamada. Devuelve el texto sin espacios sobrantes."""
     clean = (text or "").strip()
