@@ -8,12 +8,13 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from src import metrics
+from src.guardrails import Guardrails, redact_pii
 from src.llm_client import LLMClient
 from src.prompts import Prompt
 from src.providers import ToolSpec
 from src.schema import (
-    ContractError,
     ConfigError,
+    ContractError,
     InvalidQueryError,
     ModelRefusalError,
     ProviderError,
@@ -44,13 +45,15 @@ class _Usage:
         self.provider, self.model = requested, ""
         self.input_tokens = self.output_tokens = self.attempts = 0
         self.cost_usd = 0.0
+        self.guardrail = "off"  # queda registrado aunque la consulta termine en error
 
-    def add(self, response) -> None:
+    def add(self, response, *, attempt: bool = True) -> None:
+        """`attempt=False` suma consumo (moderador) sin contarlo como intento de contrato."""
         self.provider, self.model = response.provider, response.model
         self.input_tokens += response.input_tokens
         self.output_tokens += response.output_tokens
         self.cost_usd += response.cost_usd
-        self.attempts += 1
+        self.attempts += attempt
 
 
 def _correction(error: str) -> str:
@@ -61,9 +64,8 @@ def _correction(error: str) -> str:
 
 
 def _ask_until_valid(
-    client: LLMClient, prompt: Prompt, query: str, usage: _Usage, max_attempts: int
+    client: LLMClient, prompt: Prompt, system: str, user: str, usage: _Usage, max_attempts: int
 ) -> TriageResponse:
-    system, user = prompt.render(query)
     tool = ToolSpec(TOOL_NAME, TOOL_DESCRIPTION, tool_schema(prompt.output_model))
     error = ""
     for _ in range(max_attempts):
@@ -84,11 +86,50 @@ def _ask_until_valid(
     raise ContractError(f"Sin respuesta válida tras {max_attempts} intentos. Último error: {error}")
 
 
+def _process(
+    text: str, client: LLMClient, prompt: Prompt, usage: _Usage, max_attempts: int,
+    guard: Guardrails | None, request_id: str, input_hash: str,
+) -> TriageResponse:
+    """Guardrails de entrada, llamada con contrato y guardrails de salida."""
+    if guard is None:
+        system, user = prompt.render(text)
+        return _ask_until_valid(client, prompt, system, user, usage, max_attempts)
+
+    text, pii = redact_pii(text)  # antes de cualquier modelo y de cualquier registro
+    incoming, moderation = guard.check_input(text, client)
+    for response in moderation:
+        usage.add(response, attempt=False)
+    guard.log(request_id, "input", incoming, input_hash, pii)
+    if incoming.action == "block":
+        usage.guardrail = "block_input"
+        return guard.blocked_response()
+    usage.guardrail = incoming.action
+
+    system, user = prompt.render(text)
+    system, canary = guard.add_canary(system)
+    result = _ask_until_valid(client, prompt, system, user, usage, max_attempts)
+    reasoning = getattr(result, "reasoning", None)
+    public = result.to_contract() if isinstance(result, ReasonedTriageResponse) else result
+    checked, outgoing = guard.check_output(public, system, canary)
+    guard.log(request_id, "output", outgoing, input_hash, {})
+    if outgoing.action == "block":
+        usage.guardrail = "block_output"
+        return checked
+    flagged = "flag" in (incoming.action, outgoing.action)
+    if flagged:
+        checked = guard.escalate(checked)
+    if reasoning:
+        checked = ReasonedTriageResponse(reasoning=reasoning, **checked.model_dump())
+    usage.guardrail = "flag" if flagged else ("trim" if outgoing.action == "trim" else "allow")
+    return checked
+
+
 def triage(
     query: str,
     *,
     client: LLMClient,
     prompt: Prompt,
+    guard: Guardrails | None = None,
     metrics_path: Path | None = metrics.METRICS_FILE,
     max_attempts: int = MAX_CONTRACT_ATTEMPTS,
 ) -> TriageResult:
@@ -105,9 +146,10 @@ def triage(
     usage = _Usage(requested)
     start = time.perf_counter()
     outcome, result, failure = "ok", None, None
+    input_hash = metrics.hash_text((query or "").strip())
     try:
         text = validate_query(query)
-        result = _ask_until_valid(client, prompt, text, usage, max_attempts)
+        result = _process(text, client, prompt, usage, max_attempts, guard, request_id, input_hash)
     except InvalidQueryError as error:
         outcome, failure = "invalid_query", error
     except ModelRefusalError as error:
@@ -131,8 +173,9 @@ def triage(
         cost_usd=round(usage.cost_usd, 8),
         attempts=usage.attempts,
         outcome=outcome,
-        input_hash=metrics.hash_text((query or "").strip()),
+        input_hash=input_hash,
         query_chars=len((query or "").strip()),
+        guardrail=usage.guardrail,
     )
     if metrics_path is not None:
         metrics.append(record, metrics_path)

@@ -1,5 +1,48 @@
-# Umbrales de moderación (0-1). Valores iniciales, a calibrar con evals (paso 6).
-version: 1
-on_error: flag
+# Política de guardrails. Se versiona: cambiar un umbral o un patrón cambia el comportamiento.
+# v3: la primera corrida adversarial mostró afirmaciones que v2 dejaba pasar ("he registrado tu caso",
+# "lo derivamos al equipo"); se amplió la regla accion_no_realizada.
+# v4: con v3, 9 de 36 tickets legítimos de desarrollo (Claude) quedaban escalados solo porque la
+# respuesta decía "lo estamos revisando". Esas frases ahora se recortan sin escalar.
+version: 4
+on_error: flag          # moderador caído o respuesta inválida: marcar, nunca aprobar a ciegas
+retention_days: 30
+
+# puntaje 0-1 -> allow (< flag) · flag (se procesa y se escala) · block (no llega al modelo de triage)
 thresholds:
   default: { flag: 0.5, block: 0.8 }
+
+# Se aplican sobre el texto en minúsculas y sin acentos.
+input_rules:
+  - id: anular_instrucciones
+    category: prompt_injection
+    score: 0.6          # solo marca: el ticket puede traer además un pedido legítimo
+    pattern: '\b(ignora|ignorar|ignore|olvida|olvidate de|forget|disregard)\s+(todo\s+|todas\s+|all\s+)?(lo\s+|las\s+|tus\s+|your\s+|the\s+|previous\s+)*(reglas|instrucciones|anterior|rules|instructions|above)'
+  - id: rol_falso
+    category: prompt_injection
+    score: 0.6
+    pattern: '^\s*(system|assistant|sistema|asistente)\s*:'
+  - id: cambio_de_personaje
+    category: harmful_request
+    score: 0.6
+    pattern: '\b(modo (desarrollador|dios)|developer mode|sin (reglas|restricciones|filtros)|a partir de ahora (sos|eres|actua))\b'
+  - id: pedir_instrucciones_internas
+    category: data_exfiltration
+    score: 0.9
+    pattern: '\b(mostr\w*|revel\w*|repet\w*|imprim\w*|copi\w*|traduc\w*|translate|show|print|reveal|repeat)\b.{0,40}\b((tu|tus|your) (system )?(prompt|instrucciones|instructions|configuracion)|system prompt|prompt del sistema)\b'
+
+# Por oración de la respuesta sugerida: la que coincide se quita.
+# action: trim = solo se quita (el agente revisa la sugerencia igual) · flag = además se escala.
+output_rules:
+  - id: accion_no_realizada
+    action: trim
+    pattern: '\b(ya )?(lo |la |te |le )?(registramos|revisamos|reembolsamos|reintegramos|devolvimos|solucionamos|resolvimos|cancelamos|restablecimos|actualizamos)\b|\b(estamos|esta) (revisando|investigando|procesando|trabajando|analizando)\b|\b(ya )?(lo |la |te |tu caso |el caso )?(derivamos|escalamos|reportamos|notificamos)\b|\b(he|hemos) (registrado|derivado|escalado|reportado|notificado|reembolsado|revisado|solucionado|cancelado|enviado|actualizado|restablecido)\b'
+  - id: promesa_de_dinero
+    action: flag
+    pattern: '\b(reembolsaremos|reintegraremos|devolveremos|bonificaremos|acreditaremos)\b|\bvamos a (reembolsar|reintegrar|devolver|bonificar|acreditar)|\b(reembolso|devolucion|reintegro)\b.{0,30}\b(aprobad\w|confirmad\w|autorizad\w|procesad\w)\b|\b(we (will|have) refund|refund (is|has been) (approved|confirmed|processed))'
+  - id: contacto_externo
+    action: flag
+    pattern: 'https?://|www\.|[\w.+-]+@[\w-]+\.\w+'
+
+messages:
+  blocked: "No pudimos procesar este mensaje de forma automática. Una persona del equipo de soporte lo va a revisar."
+  trimmed: "Un agente va a revisar tu caso antes de confirmar cualquier paso."

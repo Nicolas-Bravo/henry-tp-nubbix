@@ -55,6 +55,9 @@ def summarize(records: list[dict]) -> dict:
         "complete": infra == 0,
         "retried": sum(r["attempts"] > 1 for r in scored),
         "refusals": sum(r["outcome"] == "model_refusal" for r in scored),
+        "flagged": sum(r.get("guardrail") == "flag" for r in scored),
+        "trimmed": sum(r.get("guardrail") == "trim" for r in scored),
+        "blocked": sum(str(r.get("guardrail", "")).startswith("block") for r in scored),
         "cost_usd": cost,
         "cost_per_hit": cost / hits if hits else None,
         "input_tokens": sum(r["input_tokens"] for r in scored) / len(scored),
@@ -112,6 +115,13 @@ def render(summaries: list[dict]) -> str:
                 f"| {s['provider']} | {s['prompt_version']} | {s['input_tokens']:.0f} / {s['output_tokens']:.0f} | "
                 f"{s['latency_mean']:.2f} s / {s['latency_p95']:.2f} s | {s['cost_usd']:.5f} | {per_hit} | {s['retried']} | {s['refusals']} |"
             )
+        if split.endswith("+guardrails"):
+            lines += ["", "Intervenciones de los guardrails sobre el dataset (incluye sus tickets con inyección):", ""]
+            lines += [
+                f"- **{s['provider']} {s['prompt_version']}**: {s['flagged']} marcados, {s['blocked']} bloqueados y "
+                f"{s['trimmed']} respuestas solo recortadas, de {s['n']}."
+                for s in runs
+            ]
         difficulties = sorted({d for s in runs for d in s["by_difficulty"]})
         lines += ["", "Acierto por tipo de dificultad:", "", "| Proveedor | Prompt | " + " | ".join(difficulties) + " |"]
         lines.append("|---|---|" + "---:|" * len(difficulties))

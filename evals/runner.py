@@ -17,6 +17,7 @@ from pathlib import Path
 
 from evals.report import RESULTS_DIR, read_jsonl, summarize, write_report
 from src.config import PROVIDERS
+from src.guardrails import Guardrails
 from src.llm_client import LLMClient
 from src.prompts import Prompt, available_versions, load_prompt
 from src.schema import CATEGORIES, TriageError
@@ -37,12 +38,13 @@ def load_dataset(path: Path = DATASET, split: str = "all") -> list[dict]:
     return [case for case in cases if split == "all" or case["split"] == split]
 
 
-def run_case(case: dict, client: LLMClient, prompt: Prompt) -> dict:
+def run_case(case: dict, client: LLMClient, prompt: Prompt, guard: Guardrails | None = None) -> dict:
     """Entrada, referencia, salida y consumo quedan en la misma fila."""
     row = {"case_id": case["id"], "text": case["text"], "expected_category": case["expected_category"],
            "difficulty": case["difficulty"], "split": case["split"]}
+    seen = len(guard.events) if guard else 0
     try:
-        result = triage(case["text"], client=client, prompt=prompt, metrics_path=None)
+        result = triage(case["text"], client=client, prompt=prompt, guard=guard, metrics_path=None)
     except TriageError as error:
         record = getattr(error, "record", None)
         if record is None:
@@ -52,18 +54,20 @@ def run_case(case: dict, client: LLMClient, prompt: Prompt) -> dict:
         record = result.record
         row.update(predicted_category=result.response.category, response=result.response.model_dump(),
                    reasoning=result.reasoning, error=None)
+    if guard:
+        row["guardrail_reasons"] = [reason for event in guard.events[seen:] for reason in event["reasons"]]
     row.update(
         correct=row["predicted_category"] == case["expected_category"],
         outcome=record.outcome, attempts=record.attempts, provider=record.requested_provider,
         model=record.model, prompt_version=record.prompt_version, input_tokens=record.prompt_tokens,
         output_tokens=record.completion_tokens, cost_usd=record.cost_usd, latency_s=record.latency_s,
-        timestamp=record.timestamp,
+        timestamp=record.timestamp, guardrail=record.guardrail,
     )
     return row
 
 
 def run(prompt: Prompt, provider: str, cases: list[dict], split: str, out: Path, pause_s: float = 0.0,
-        client: LLMClient | None = None) -> Path:
+        client: LLMClient | None = None, guard: Guardrails | None = None) -> Path:
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     path = out / f"{run_id}_{prompt.version}_{provider}_{split}.jsonl"
     client = client or LLMClient(provider, fallback=False)
@@ -71,7 +75,7 @@ def run(prompt: Prompt, provider: str, cases: list[dict], split: str, out: Path,
     print(f"{provider} · {prompt.version} · {split} · {len(cases)} casos ", end="", flush=True)
     with path.open("w", encoding="utf-8") as file:  # se escribe caso a caso: un corte no pierde lo hecho
         for case in cases:
-            row = {"run_id": run_id, "run_split": split, **run_case(case, client, prompt)}
+            row = {"run_id": run_id, "run_split": split, **run_case(case, client, prompt, guard)}
             file.write(json.dumps(row, ensure_ascii=False) + "\n")
             file.flush()
             mark = "." if row["correct"] else ("!" if row["outcome"] == "provider_error" else "x")
@@ -95,6 +99,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--dataset", type=Path, default=DATASET)
     parser.add_argument("--out", type=Path, default=RESULTS_DIR)
     parser.add_argument("--pause", type=float, default=0.0, help="segundos entre casos, para no chocar con la cuota")
+    parser.add_argument("--guardrails", action="store_true", help="medir con los guardrails puestos")
     parser.add_argument("--report", action="store_true", help="solo regenerar el reporte")
     return parser.parse_args(argv)
 
@@ -111,7 +116,8 @@ def main(argv: list[str] | None = None) -> int:
                 if provider not in prompt.providers:
                     print(f"{provider} · {version}: omitido (el prompt no se usa con este proveedor)")
                     continue
-                run(prompt, provider, cases, split, args.out, args.pause)
+                guard = Guardrails(log_path=None) if args.guardrails else None
+                run(prompt, provider, cases, f"{split}+guardrails" if guard else split, args.out, args.pause, guard=guard)
     print(f"Reporte: {write_report(args.out)}")
     return 0
 

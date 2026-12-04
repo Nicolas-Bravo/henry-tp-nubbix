@@ -41,6 +41,7 @@ class RequestMetrics:
     outcome: str  # ok | contract_error | model_refusal | provider_error | invalid_query
     input_hash: str
     query_chars: int
+    guardrail: str = "off"  # off | allow | trim | flag | block_input | block_output
 
 
 def append(record: RequestMetrics, path: Path = METRICS_FILE) -> None:

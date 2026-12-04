@@ -4,7 +4,7 @@ Servicio de triage de tickets de soporte para Nubbix: recibe una consulta en tex
 un JSON validado `{answer, confidence, category, actions}`, con `category` en
 `billing | technical | account | other`.
 
-**Estado:** la CLI clasifica con Gemini, Claude o mock y registra métricas. Prompts comparados con evals reales (`evals/results/REPORT.md`); por defecto Claude Haiku 5.5 con v2. Faltan guardrails y extras.
+**Estado:** la CLI clasifica con Gemini, Claude o mock y registra métricas. Prompts comparados con evals reales (`evals/results/REPORT.md`); por defecto Claude Haiku 5.5 con v2. Guardrails de entrada y salida medidos (`evals/results/ADVERSARIAL.md`). Faltan extras.
 
 ## Cómo se construyó
 
@@ -32,6 +32,7 @@ python -m src.main "no puedo entrar a mi cuenta" --provider anthropic
 python -m src.main "me falta una factura" --provider mock          # sin clave ni costo
 python -m pytest -q                                                 # pruebas sin llamar a ninguna API
 python -m evals.runner --prompt v1 v2 --provider gemini anthropic   # evals sobre la partición dev
+python -m evals.adversarial --provider anthropic gemini             # ataques sin y con guardrails
 ```
 
 La salida estándar lleva solo el JSON del contrato. Códigos de salida: `0` ok, `3` consulta inválida,

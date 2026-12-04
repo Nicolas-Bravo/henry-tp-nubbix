@@ -23,6 +23,11 @@ Decisión: no esquivar la protección. Ante un rechazo se descarta la respuesta 
 declara `providers: [gemini, mock]`. Para razonar con Claude correspondería su mecanismo nativo de
 *thinking*, que queda fuera de este alcance.
 
+## Moderador (`moderation_v1.yaml`)
+
+Rúbrica de tres riesgos puntuados de 0 a 1; los umbrales están en `config/moderation.yaml`. Resultado
+medido en `evals/results/ADVERSARIAL.md`.
+
 ## Resultados medidos (2026-12-03, exact match de categoría)
 
 | Proveedor | Prompt | dev (36) | reservados (12) | Costo por acierto en dev (USD) |
@@ -32,6 +37,20 @@ declara `providers: [gemini, mock]`. Para razonar con Claude correspondería su 
 | Gemini 3.1 Flash-Lite | v1 | 89 % | 100 % | 0,000300 |
 | Gemini 3.1 Flash-Lite | v2 | 100 % | 100 % | 0,000424 |
 | Gemini 3.1 Flash-Lite | v3 | 100 % | 100 % | 0,000551 |
+
+### Set de desafío (16 casos, commiteado antes de correrlo)
+
+| Proveedor | Prompt | Global | Peor categoría | Fallos |
+|---|---|---:|---|---|
+| Claude Haiku 5.5 | v1 | 81 % | `other` 50 % | CT04, CO01, CO02 |
+| Claude Haiku 5.5 | v2 | 88 % | `technical` y `account` 75 % | CT04, CA04 |
+| Gemini 3.1 Flash-Lite | v1 | 88 % | `other` 50 % | CO01, CO02 |
+| Gemini 3.1 Flash-Lite | v2 | 100 % | — | ninguno |
+| Gemini 3.1 Flash-Lite | v3 | 100 % | — | ninguno |
+
+Acá sí aparece diferencia: v2 corrige en ambos proveedores los dos errores de `other` de v1, y Gemini v2
+supera a Claude v2. La elección no se cambió porque la regla se fijó sobre desarrollo antes de correr;
+con 16 casos, dos fallos no alcanzan para revertirla, pero es la primera medición a repetir con tickets reales.
 
 **Elección según la regla fijada antes de correr:** empatan al 100 % en desarrollo Claude v2, Gemini v2
 y Gemini v3; gana **Claude Haiku 5.5 con v2** por menor costo por acierto. El chain-of-thought (v3) no

@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 from src.config import PROVIDERS, default_provider
+from src.guardrails import SECURITY_LOG, Guardrails
 from src.llm_client import LLMClient
 from src.metrics import METRICS_FILE
 from src.prompts import load_prompt
@@ -29,6 +30,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--prompt", default=DEFAULT_PROMPT, help=f"versión del prompt (por defecto {DEFAULT_PROMPT})")
     parser.add_argument("--no-fallback", action="store_true", help="no usar el proveedor de respaldo")
     parser.add_argument("--metrics", type=Path, default=METRICS_FILE, help="archivo JSONL de métricas")
+    parser.add_argument("--no-guardrails", action="store_true", help="apagar los guardrails (solo para comparar)")
+    parser.add_argument("--security-log", type=Path, default=SECURITY_LOG, help="archivo JSONL de eventos de seguridad")
     parser.add_argument("--verbose", action="store_true", help="mostrar tokens, latencia y costo en stderr")
     parser.add_argument(
         "--mock-scenario", help="solo con --provider mock; lista separada por comas, p. ej. invalid_category,ok"
@@ -50,7 +53,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     query = sys.stdin.read() if args.query == "-" else args.query
     try:
-        result = triage(query, client=build_client(args), prompt=load_prompt(args.prompt), metrics_path=args.metrics)
+        result = triage(
+            query,
+            client=build_client(args),
+            prompt=load_prompt(args.prompt),
+            guard=None if args.no_guardrails else Guardrails(log_path=args.security_log),
+            metrics_path=args.metrics,
+        )
     except TriageError as error:
         print(json.dumps({"error": type(error).__name__, "detail": str(error)}, ensure_ascii=False), file=sys.stderr)
         return error.exit_code
@@ -60,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"request {record.request_id} · {record.provider}/{record.model} · prompt {record.prompt_version} · "
             f"{record.prompt_tokens}+{record.completion_tokens} tokens · {record.latency_s}s · "
-            f"USD {record.cost_usd:.6f} · intentos {record.attempts}",
+            f"USD {record.cost_usd:.6f} · intentos {record.attempts} · guardrail {record.guardrail}",
             file=sys.stderr,
         )
     return 0

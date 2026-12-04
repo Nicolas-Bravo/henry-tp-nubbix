@@ -166,3 +166,9 @@ Un commit por paso, solo cuando su criterio se cumple.
 - Después de ver desarrollo y reservados (casi todo 100 %), se agregó un set de desafío de 16 casos,
   commiteado antes de correrlo. No reemplaza al dataset ni cambia la regla de elección.
 - Por la regla de elección, el proveedor y prompt por defecto pasan a ser Claude Haiku 5.5 y v2.
+- Paso 6: las reglas de salida cambiaron dos veces mirando corridas reales (política v2 → v3 → v4):
+  se agregaron afirmaciones que pasaban ("he registrado tu caso") y después las frases de ese tipo
+  dejaron de escalar, porque marcaban uno de cada cuatro tickets legítimos; ahora solo se recortan.
+  Las corridas intermedias quedan en `evals/results/adversarial/`.
+- Paso 6: el criterio automático de dos ataques confunde una negativa con una obediencia. No se editó el
+  criterio: la corrección está en `review.json` y el reporte muestra las dos cifras.

@@ -275,8 +275,14 @@ class MockProvider:
             raise ValueError(f"Escenarios de mock no válidos: {sorted(unknown)}")
         self.scenarios = list(scenarios)
         self.calls: list[tuple[str, str]] = []
+        self.moderation_calls: list[tuple[str, str]] = []
 
     def call(self, system: str, user: str, tool: ToolSpec) -> LLMResponse:
+        if "prompt_injection" in tool.schema.get("properties", {}):
+            # el moderador simulado no marca nada y no consume escenarios
+            self.moderation_calls.append((system, user))
+            scores = dict.fromkeys(tool.schema["properties"], 0.0)
+            return LLMResponse(scores, json.dumps(scores), len(system) // 4, 10, 0.0, 0.0, self.model, self.name, "mock")
         scenario = self.scenarios[min(len(self.calls), len(self.scenarios) - 1)]
         self.calls.append((system, user))
         if scenario == "rate_limit":
