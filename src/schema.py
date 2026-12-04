@@ -52,6 +52,19 @@ class TriageResponse(BaseModel):
     )
 
 
+class ReasonedTriageResponse(TriageResponse):
+    """Variante interna para chain-of-thought: el razonamiento se valida y se descarta."""
+
+    reasoning: str = Field(
+        min_length=1,
+        max_length=1500,
+        description="Razonamiento breve, ANTES de decidir: qué pide el cliente y qué equipo actúa",
+    )
+
+    def to_contract(self) -> TriageResponse:
+        return TriageResponse.model_validate(self.model_dump(exclude={"reasoning"}))
+
+
 class TriageError(Exception):
     """Base de los errores del servicio. `exit_code` es el código de salida de la CLI."""
 
@@ -97,8 +110,15 @@ def validate_query(text: str) -> str:
 
 
 def tool_schema(model: type[BaseModel] = TriageResponse) -> dict[str, Any]:
-    """JSON Schema de los argumentos de la herramienta."""
-    return model.model_json_schema()
+    """JSON Schema de los argumentos de la herramienta.
+
+    Si el modelo pide razonamiento, ese campo va primero: se escribe antes que la decisión.
+    """
+    schema = model.model_json_schema()
+    if "reasoning" in schema["properties"]:
+        properties = schema["properties"]
+        schema["properties"] = {"reasoning": properties["reasoning"], **properties}
+    return schema
 
 
 def describe_errors(error: ValidationError) -> str:

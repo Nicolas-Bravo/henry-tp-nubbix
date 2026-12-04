@@ -4,7 +4,7 @@ Servicio de triage de tickets de soporte para Nubbix: recibe una consulta en tex
 un JSON validado `{answer, confidence, category, actions}`, con `category` en
 `billing | technical | account | other`.
 
-**Estado:** plan y estructura base. La CLI todavía no clasifica.
+**Estado:** la CLI clasifica con Gemini, Claude o mock y registra métricas. Faltan comparar prompts, evals y guardrails.
 
 ## Cómo se construyó
 
@@ -21,13 +21,20 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env   # completar las claves
+pip install -r requirements-dev.txt   # opcional: pruebas
 ```
 
-## Uso previsto
+## Uso
 
 ```bash
-python -m src.main "me cobraron dos veces la suscripción" --provider mock
+python -m src.main "me cobraron dos veces la suscripción" --verbose
+python -m src.main "no puedo entrar a mi cuenta" --provider anthropic
+python -m src.main "me falta una factura" --provider mock          # sin clave ni costo
+python -m pytest -q                                                 # pruebas sin llamar a ninguna API
 ```
+
+La salida estándar lleva solo el JSON del contrato. Códigos de salida: `0` ok, `3` consulta inválida,
+`4` contrato incumplido, `5` proveedor, `6` configuración.
 
 ## Estructura
 

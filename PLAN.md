@@ -152,4 +152,5 @@ Un commit por paso, solo cuando su criterio se cumple.
 
 ## 6. Cambios al plan
 
-_(sin cambios todavía)_
+- Paso 3: el cargador de prompts y la versión v1 se adelantaron, porque la CLI necesita un prompt para
+  responder. El paso 4 agrega las demás versiones.
