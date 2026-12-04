@@ -83,6 +83,10 @@ class ContractError(TriageError):
     exit_code = 4
 
 
+class ModelRefusalError(ContractError):
+    """El proveedor rechazó el pedido. No se reintenta ni se esquiva: lo mira una persona."""
+
+
 class ProviderError(TriageError):
     """El proveedor falló (red, cuota, credenciales) y no hubo alternativa."""
 

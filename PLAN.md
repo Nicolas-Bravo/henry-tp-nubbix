@@ -154,3 +154,6 @@ Un commit por paso, solo cuando su criterio se cumple.
 
 - Paso 3: el cargador de prompts y la versión v1 se adelantaron, porque la CLI necesita un prompt para
   responder. El paso 4 agrega las demás versiones.
+- Paso 4: v3 (chain-of-thought escrito) queda solo para Gemini, porque Claude Haiku 5.5 lo rechaza como
+  extracción de razonamiento. Se agregó el manejo de rechazos del proveedor: sin reintento, resultado
+  `model_refusal`.

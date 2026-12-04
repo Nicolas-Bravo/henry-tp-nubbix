@@ -13,7 +13,9 @@ from src.prompts import Prompt
 from src.providers import ToolSpec
 from src.schema import (
     ContractError,
+    ConfigError,
     InvalidQueryError,
+    ModelRefusalError,
     ProviderError,
     ReasonedTriageResponse,
     TriageResponse,
@@ -66,8 +68,12 @@ def _ask_until_valid(
     error = ""
     for _ in range(max_attempts):
         # la corrección va al system prompt: es una instrucción nuestra, no texto del cliente
-        response = client.ask(system + _correction(error) if error else system, user, tool)
+        response = client.ask(
+            system + _correction(error) if error else system, user, tool, allowed=prompt.providers
+        )
         usage.add(response)
+        if response.refused:
+            raise ModelRefusalError(f"{response.provider} rechazó el pedido: {response.raw}")
         if response.args is None:
             error = f"no llamaste a la función (stop: {response.stop_reason or 'desconocido'})"
             continue
@@ -92,6 +98,10 @@ def triage(
     """
     request_id = uuid.uuid4().hex[:12]
     requested = client.chain[0]
+    if requested not in prompt.providers:
+        raise ConfigError(
+            f"El prompt {prompt.version} no se puede usar con {requested}; solo con {', '.join(prompt.providers)}."
+        )
     usage = _Usage(requested)
     start = time.perf_counter()
     outcome, result, failure = "ok", None, None
@@ -100,6 +110,8 @@ def triage(
         result = _ask_until_valid(client, prompt, text, usage, max_attempts)
     except InvalidQueryError as error:
         outcome, failure = "invalid_query", error
+    except ModelRefusalError as error:
+        outcome, failure = "model_refusal", error
     except ContractError as error:
         outcome, failure = "contract_error", error
     except ProviderError as error:

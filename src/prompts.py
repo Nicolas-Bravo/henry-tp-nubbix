@@ -9,7 +9,7 @@ from pathlib import Path
 
 import yaml
 
-from src.config import ROOT
+from src.config import PROVIDERS, ROOT
 from src.schema import CATEGORIES, ConfigError, ReasonedTriageResponse, TriageResponse
 
 PROMPTS_DIR = ROOT / "prompts"
@@ -25,6 +25,7 @@ class Prompt:
     system: str
     user_template: str
     output_model: type[TriageResponse]
+    providers: tuple[str, ...] = PROVIDERS  # con cuáles se puede usar
 
     def render(self, query: str) -> tuple[str, str]:
         """Devuelve (system, user). El texto del cliente nunca se mezcla con las reglas."""
@@ -71,4 +72,9 @@ def load_prompt(version: str, directory: Path = PROMPTS_DIR) -> Prompt:
         if invalid:
             raise ConfigError(f"{path.name}: categorías de ejemplo no válidas: {invalid}.")
         system += _format_examples(data["examples"])
-    return Prompt(version, data["technique"], system, data["user_template"].strip(), OUTPUT_MODELS[data["output"]])
+    providers = tuple(data.get("providers") or PROVIDERS)
+    if set(providers) - set(PROVIDERS):
+        raise ConfigError(f"{path.name}: proveedores no válidos: {sorted(set(providers) - set(PROVIDERS))}.")
+    return Prompt(
+        version, data["technique"], system, data["user_template"].strip(), OUTPUT_MODELS[data["output"]], providers
+    )

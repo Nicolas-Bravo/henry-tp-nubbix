@@ -97,9 +97,12 @@ class LLMClient:
             self._providers[name] = build_provider(name, self.params)
         return self._providers[name]
 
-    def ask(self, system: str, user: str, tool: ToolSpec) -> LLMResponse:
+    def ask(
+        self, system: str, user: str, tool: ToolSpec, allowed: tuple[str, ...] | None = None
+    ) -> LLMResponse:
+        """`allowed` limita la cadena a los proveedores compatibles con el prompt en uso."""
         failures = []
-        for name in self.chain:
+        for name in (name for name in self.chain if allowed is None or name in allowed):
             breaker = self.breakers[name]
             if not breaker.allow():
                 failures.append(f"{name}: circuito abierto")

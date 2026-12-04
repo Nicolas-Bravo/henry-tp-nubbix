@@ -41,6 +41,7 @@ class LLMResponse:
     model: str
     provider: str
     stop_reason: str = ""
+    refused: bool = False  # el proveedor cortó la respuesta por sus políticas
 
 
 class ProviderAPIError(Exception):
@@ -81,6 +82,8 @@ def _require_key(variable: str, provider: str) -> str:
 
 
 # ---------- Gemini ----------
+
+_GEMINI_REFUSALS = ("SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION")
 
 
 def _gemini_retry_delay(details: Any) -> float | None:
@@ -151,7 +154,9 @@ class GeminiProvider:
         output_tokens = (usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0)
         candidate = response.candidates[0] if response.candidates else None
         stop = candidate.finish_reason.name if candidate and candidate.finish_reason else ""
-        calls = response.function_calls or []
+        blocked = getattr(getattr(response, "prompt_feedback", None), "block_reason", None)
+        refused = bool(blocked) or stop in _GEMINI_REFUSALS
+        calls = [] if refused else response.function_calls or []
         if calls:
             args = dict(calls[0].args or {})
             raw = json.dumps(args, ensure_ascii=False, default=str)
@@ -160,7 +165,7 @@ class GeminiProvider:
             args, raw = None, " ".join(part.text or "" for part in parts or [])
         return LLMResponse(
             args, raw, input_tokens, output_tokens, latency,
-            cost_usd(self.model, input_tokens, output_tokens), self.model, self.name, stop,
+            cost_usd(self.model, input_tokens, output_tokens), self.model, self.name, stop, refused,
         )
 
 
@@ -213,15 +218,23 @@ class AnthropicProvider:
         usage = response.usage
         input_tokens = usage.input_tokens
         output_tokens = usage.output_tokens
-        # se leen los bloques por tipo: la respuesta puede traer otros antes de la herramienta
-        args = next((dict(block.input) for block in response.content if block.type == "tool_use"), None)
-        if args is not None:
+        refused = response.stop_reason == "refusal"
+        # se leen los bloques por tipo: la respuesta puede traer otros antes de la herramienta.
+        # Ante un rechazo se descarta todo, aunque haya llegado una llamada a medias.
+        args = None if refused else next(
+            (dict(block.input) for block in response.content if block.type == "tool_use"), None
+        )
+        if refused:
+            category = getattr(response.stop_details, "category", None)
+            raw = f"rechazo del proveedor (categoría: {category})"
+        elif args is not None:
             raw = json.dumps(args, ensure_ascii=False, default=str)
         else:
             raw = " ".join(block.text for block in response.content if block.type == "text")
         return LLMResponse(
             args, raw, input_tokens, output_tokens, latency,
             cost_usd(self.model, input_tokens, output_tokens), self.model, self.name, response.stop_reason or "",
+            refused,
         )
 
 
@@ -252,7 +265,9 @@ class MockProvider:
 
     name = "mock"
     model = "mock"
-    SCENARIOS = ("ok", "truncated_json", "invalid_category", "no_tool", "rate_limit", "server_error", "auth_error")
+    SCENARIOS = (
+        "ok", "truncated_json", "invalid_category", "no_tool", "refusal", "rate_limit", "server_error", "auth_error"
+    )
 
     def __init__(self, scenarios: Sequence[str] = ("ok",)):
         unknown = set(scenarios) - set(self.SCENARIOS)
@@ -272,6 +287,8 @@ class MockProvider:
             raise ProviderAPIError("mock 401", provider=self.name, status=401)
 
         args: dict | None = _mock_arguments(user)
+        if "reasoning" in tool.schema.get("properties", {}):
+            args = {"reasoning": "Razonamiento simulado.", **args}
         if scenario == "invalid_category":
             args = {**args, "category": "factura"}
         raw = json.dumps(args, ensure_ascii=False)
@@ -279,8 +296,11 @@ class MockProvider:
             args, raw = None, raw[: len(raw) // 2]
         elif scenario == "no_tool":
             args, raw = None, "Claro, te ayudo con tu consulta."
+        refused = scenario == "refusal"
+        if refused:
+            args, raw = None, "rechazo del proveedor (mock)"
         input_tokens, output_tokens = (len(system) + len(user)) // 4, len(raw) // 4
-        return LLMResponse(args, raw, input_tokens, output_tokens, 0.0, 0.0, self.model, self.name, "mock")
+        return LLMResponse(args, raw, input_tokens, output_tokens, 0.0, 0.0, self.model, self.name, "mock", refused)
 
 
 def build_provider(name: str, params: Params) -> Provider:

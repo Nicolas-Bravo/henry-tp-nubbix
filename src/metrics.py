@@ -38,7 +38,7 @@ class RequestMetrics:
     latency_s: float  # de punta a punta, con reintentos y esperas
     cost_usd: float
     attempts: int  # respuestas del modelo evaluadas contra el contrato
-    outcome: str  # ok | contract_error | provider_error | invalid_query
+    outcome: str  # ok | contract_error | model_refusal | provider_error | invalid_query
     input_hash: str
     query_chars: int
 

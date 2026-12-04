@@ -28,7 +28,7 @@ class Params:
     """Parámetros de las llamadas, elegidos para una clasificación corta y estable."""
 
     temperature: float = 0.0  # solo Gemini: Claude Haiku 5.5 no acepta parámetros de muestreo
-    max_tokens: int = 600  # alcanza para el contrato y corta respuestas desbocadas
+    max_tokens: int = 900  # alcanza para razonamiento + contrato y corta respuestas desbocadas
     timeout_s: float = 30.0
     max_api_attempts: int = 4
     backoff_base_s: float = 1.0
