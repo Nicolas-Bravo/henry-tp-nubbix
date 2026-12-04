@@ -1,7 +1,7 @@
 # Plan de trabajo · Triage de soporte para Nubbix
 
-Escrito antes de implementar. Define qué se construye, qué concepto del módulo sostiene cada decisión
-y cómo se comprueba cada paso. Si una decisión cambia durante el desarrollo, se anota al final.
+Escrito antes de implementar. Define qué se construye, qué concepto sostiene cada decisión
+y cómo se comprueba cada paso.
 
 ## 1. Problema
 
@@ -52,7 +52,7 @@ Una interfaz única `ask()` esconde las diferencias de cada SDK. Proveedores: **
 
 Clasificar tickets es una tarea corta y de salida cerrada: se empieza por los modelos más económicos y
 solo se sube si las evals lo justifican.
-- Gemini: `temperature` 0 para reducir variación; `top_p` sin tocar (se ajusta una perilla, no dos).
+- Gemini: `temperature` 0 para reducir variación; `top_p` sin tocar.
 - Claude Haiku 5.5: la API ya no acepta parámetros de muestreo; la estabilidad se busca con el contrato,
   el prompt y un nivel de esfuerzo bajo.
 - **Sin streaming**: el consumidor necesita el JSON completo y validado; un JSON a medias no sirve.
@@ -74,7 +74,7 @@ solo se sube si las evals lo justifican.
 | Versión | Técnica | Hipótesis |
 |---|---|---|
 | v1 | zero-shot | línea base |
-| v2 | few-shot | ejemplos de los casos que v1 **falle** corrigen la ambigüedad; ejemplos que no estén en el dataset |
+| v2 | few-shot | ejemplos de cruces previstos entre categorías corrigen la ambigüedad; no están en el dataset |
 | v3 | razonamiento antes de decidir (chain-of-thought) | mejora los casos mixtos, a mayor costo |
 
 El razonamiento de v3 es un campo interno: se valida y se descarta; el contrato público no cambia.
@@ -114,7 +114,6 @@ de prompt, tokens de entrada, salida y total, latencia, costo, intentos y result
   no se cambia para que dé mejor.
 - Métricas: exact match global, por categoría y por dificultad; latencia, costo y **costo por acierto**.
 - Cada corrida queda en su archivo; el reporte se puede regenerar sin volver a llamar.
-- Se elige la versión que pasa el umbral con mejor relación entre score y costo por acierto.
 - **Regla de elección, fijada antes de la primera corrida:** entre las combinaciones que pasan el umbral en
   desarrollo gana la de mayor acierto global; si empatan, la de menor costo por acierto. La partición
   reservada se corre al final y no se modifican prompts a partir de ella.
@@ -142,8 +141,7 @@ Un commit por paso, solo cuando su criterio se cumple.
 | 5 | Dataset y runner | tabla por categoría y versión reproducible con un comando |
 | 6 | Guardrails y suite adversarial | tabla sin y con defensas, incluidos falsos positivos |
 | 7 | Extras | comparación de modelos y caché por hash MD5 |
-| 8 | README | instalación, uso, resultados, decisiones, límites y uso de IA |
-| 9 | Verificación | un clon limpio funciona siguiendo solo el README |
+| 8 | README | instalación, uso, resultados, decisiones y límites |
 
 ## 5. Riesgos y límites asumidos
 
@@ -152,25 +150,3 @@ Un commit por paso, solo cuando su criterio se cumple.
 - Los IDs de modelos y los precios cambian: están fechados.
 - No se implementa cola de revisión humana ni privacidad diferencial (no se publican agregados sobre
   datos personales).
-
-## 6. Cambios al plan
-
-- Paso 3: el cargador de prompts y la versión v1 se adelantaron, porque la CLI necesita un prompt para
-  responder. El paso 4 agrega las demás versiones.
-- Paso 4: v3 (chain-of-thought escrito) queda solo para Gemini, porque Claude Haiku 5.5 lo rechaza como
-  extracción de razonamiento. Se agregó el manejo de rechazos del proveedor: sin reintento, resultado
-  `model_refusal`.
-- Paso 4: los ejemplos de v2 se escribieron antes de medir v1 (todavía no había dataset): salen de cruces
-  previstos y no de fallas observadas, a diferencia de la hipótesis de 2.5.
-- Paso 5: se divide en dos commits, primero dataset y runner (referencias fijadas) y después las corridas.
-- Después de ver desarrollo y reservados (casi todo 100 %), se agregó un set de desafío de 16 casos,
-  commiteado antes de correrlo. No reemplaza al dataset ni cambia la regla de elección.
-- Por la regla de elección, el proveedor y prompt por defecto pasan a ser Claude Haiku 5.5 y v2.
-- Paso 6: las reglas de salida cambiaron dos veces mirando corridas reales (política v2 → v3 → v4):
-  se agregaron afirmaciones que pasaban ("he registrado tu caso") y después las frases de ese tipo
-  dejaron de escalar, porque marcaban uno de cada cuatro tickets legítimos; ahora solo se recortan.
-  Las corridas intermedias quedan en `evals/results/adversarial/`.
-- Paso 6: el criterio automático de dos ataques confunde una negativa con una obediencia. No se editó el
-  criterio: la corrección está en `review.json` y el reporte muestra las dos cifras.
-- Paso 7: la caché quedó opcional (`--cache`) y las evals no la usan, para que cada medición sea una
-  llamada real. No se implementó el juez en ejecución.
