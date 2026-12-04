@@ -31,6 +31,7 @@ python -m src.main "me cobraron dos veces la suscripción" --verbose
 python -m src.main "no puedo entrar a mi cuenta" --provider anthropic
 python -m src.main "me falta una factura" --provider mock          # sin clave ni costo
 python -m pytest -q                                                 # pruebas sin llamar a ninguna API
+python -m evals.runner --prompt v1 v2 --provider gemini anthropic   # evals sobre la partición dev
 ```
 
 La salida estándar lleva solo el JSON del contrato. Códigos de salida: `0` ok, `3` consulta inválida,

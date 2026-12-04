@@ -115,6 +115,9 @@ de prompt, tokens de entrada, salida y total, latencia, costo, intentos y result
 - Métricas: exact match global, por categoría y por dificultad; latencia, costo y **costo por acierto**.
 - Cada corrida queda en su archivo; el reporte se puede regenerar sin volver a llamar.
 - Se elige la versión que pasa el umbral con mejor relación entre score y costo por acierto.
+- **Regla de elección, fijada antes de la primera corrida:** entre las combinaciones que pasan el umbral en
+  desarrollo gana la de mayor acierto global; si empatan, la de menor costo por acierto. La partición
+  reservada se corre al final y no se modifican prompts a partir de ella.
 - La suite es un script propio: así queda explícito qué cuenta como acierto.
 
 ## 3. Arquitectura
@@ -157,3 +160,4 @@ Un commit por paso, solo cuando su criterio se cumple.
 - Paso 4: v3 (chain-of-thought escrito) queda solo para Gemini, porque Claude Haiku 5.5 lo rechaza como
   extracción de razonamiento. Se agregó el manejo de rechazos del proveedor: sin reintento, resultado
   `model_refusal`.
+- Paso 5: se divide en dos commits, primero dataset y runner (referencias fijadas) y después las corridas.
