@@ -174,3 +174,19 @@ Un commit por paso, solo cuando su criterio se cumple.
   criterio: la corrección está en `review.json` y el reporte muestra las dos cifras.
 - Paso 7: la caché quedó opcional (`--cache`) y las evals no la usan, para que cada medición sea una
   llamada real. No se implementó el juez en ejecución.
+
+## 7. Verificación final (paso 9, 2026-12-04)
+
+Sobre un clon anónimo del repositorio publicado (commit `0723216`), siguiendo solo el README:
+
+| Comprobación | Resultado |
+|---|---|
+| Instalación en entorno nuevo y pruebas (Python 3.15; copia local con 3.11) | 97 pruebas pasan |
+| CLI sin claves | error `ProviderError` que dice qué variable falta, código 5 |
+| CLI con `--provider mock` sin claves | JSON del contrato, código 0 |
+| Ejemplo del README con Claude y una consulta con Gemini | JSON válido, métricas por stderr, código 0 |
+| Evals reservadas con Claude v2 (corrida nueva) | 12/12 |
+| Regeneración de los tres reportes sin llamar a modelos | sin errores |
+| Historial de git: claves reales, patrones de clave, `.env` | ninguna aparición |
+
+El enlace de entrega es el del repositorio. El tag `m1-entrega` se crea al decidir qué commit se entrega.
