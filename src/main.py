@@ -19,7 +19,7 @@ from src.providers import MockProvider
 from src.schema import TriageError
 from src.triage import triage
 
-DEFAULT_PROMPT = "v1"
+DEFAULT_PROMPT = "v2"  # elegido por las evals (ver README)
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:

@@ -23,4 +23,23 @@ Decisión: no esquivar la protección. Ante un rechazo se descarta la respuesta 
 declara `providers: [gemini, mock]`. Para razonar con Claude correspondería su mecanismo nativo de
 *thinking*, que queda fuera de este alcance.
 
-Resultados medidos: ver `evals/results/` y el README.
+## Resultados medidos (2026-12-03, exact match de categoría)
+
+| Proveedor | Prompt | dev (36) | reservados (12) | Costo por acierto en dev (USD) |
+|---|---|---:|---:|---:|
+| Claude Haiku 5.5 | v1 | 86 % (falla `other`: 67 %) | 100 % | 0,000264 |
+| Claude Haiku 5.5 | v2 | 100 % | 100 % | 0,000330 |
+| Gemini 3.1 Flash-Lite | v1 | 89 % | 100 % | 0,000300 |
+| Gemini 3.1 Flash-Lite | v2 | 100 % | 100 % | 0,000424 |
+| Gemini 3.1 Flash-Lite | v3 | 100 % | 100 % | 0,000551 |
+
+**Elección según la regla fijada antes de correr:** empatan al 100 % en desarrollo Claude v2, Gemini v2
+y Gemini v3; gana **Claude Haiku 5.5 con v2** por menor costo por acierto. El chain-of-thought (v3) no
+agrega acierto y cuesta un 30 % más que v2 en Gemini.
+
+**Cuánto creerle a estos números:** poco como medida de producción.
+- La partición reservada no discrimina: hasta v1 saca 100 %.
+- Dataset y prompts tienen el mismo autor, y las reglas de desempate se escribieron pensando en los mismos
+  cruces que prueba el dataset.
+- `B07` y `O07` son casi paráfrasis de dos ejemplos de v2 (la prueba automática solo detecta copias exactas).
+- No se cambiaron referencias ni casos después de ver resultados. Se agregó aparte `evals/challenge.jsonl`.

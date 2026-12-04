@@ -2,6 +2,7 @@
 
     python -m evals.runner --prompt v1 v2 --provider gemini anthropic     # partición dev
     python -m evals.runner --prompt v2 --provider gemini --split holdout
+    python -m evals.runner --dataset evals/challenge.jsonl --prompt v2    # otro dataset (se rotula con su nombre)
     python -m evals.runner --report                                       # regenera el reporte sin llamar
 
 Se usa sin fallback: cada fila mide exactamente al proveedor que dice medir.
@@ -101,14 +102,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     if not args.report:
-        cases = load_dataset(args.dataset, args.split)
+        custom = args.dataset.resolve() != DATASET
+        split = args.dataset.stem if custom else args.split
+        cases = load_dataset(args.dataset, "all" if custom else args.split)
         for provider in args.provider:
             for version in args.prompt or available_versions():
                 prompt = load_prompt(version)
                 if provider not in prompt.providers:
                     print(f"{provider} · {version}: omitido (el prompt no se usa con este proveedor)")
                     continue
-                run(prompt, provider, cases, args.split, args.out, args.pause)
+                run(prompt, provider, cases, split, args.out, args.pause)
     print(f"Reporte: {write_report(args.out)}")
     return 0
 

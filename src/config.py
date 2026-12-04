@@ -36,7 +36,7 @@ class Params:
 
 
 def default_provider() -> str:
-    provider = os.getenv("LLM_PROVIDER", "gemini").strip().lower()
+    provider = os.getenv("LLM_PROVIDER", "anthropic").strip().lower()
     if provider not in PROVIDERS:
         raise ConfigError(f"LLM_PROVIDER='{provider}' no es válido. Opciones: {', '.join(PROVIDERS)}.")
     return provider

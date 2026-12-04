@@ -5,7 +5,7 @@ from collections import Counter
 import yaml
 
 from evals.report import THRESHOLD, latest_runs, read_jsonl, render, summarize
-from evals.runner import load_dataset, main
+from evals.runner import DATASET, load_dataset, main
 from src.prompts import PROMPTS_DIR, available_versions
 from src.schema import CATEGORIES
 
@@ -51,3 +51,14 @@ def test_runner_writes_results_and_report(tmp_path, capsys):
     [path] = tmp_path.glob("*.jsonl")
     assert len(read_jsonl(path)) == len(load_dataset(split="dev"))
     assert "| mock | v1 |" in render(latest_runs(tmp_path))
+
+
+def test_challenge_set_is_balanced_and_does_not_repeat_the_dataset():
+    challenge = load_dataset(DATASET.parent / "challenge.jsonl")
+    assert Counter(c["expected_category"] for c in challenge) == {category: 4 for category in CATEGORIES}
+    assert not {c["text"] for c in challenge} & {c["text"] for c in load_dataset()}
+
+
+def test_a_custom_dataset_gets_its_own_partition_name(tmp_path, capsys):
+    main(["--provider", "mock", "--prompt", "v1", "--dataset", str(DATASET.parent / "challenge.jsonl"), "--out", str(tmp_path)])
+    assert latest_runs(tmp_path)[0]["split"] == "challenge"

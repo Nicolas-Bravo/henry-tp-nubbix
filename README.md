@@ -4,7 +4,7 @@ Servicio de triage de tickets de soporte para Nubbix: recibe una consulta en tex
 un JSON validado `{answer, confidence, category, actions}`, con `category` en
 `billing | technical | account | other`.
 
-**Estado:** la CLI clasifica con Gemini, Claude o mock y registra métricas. Faltan comparar prompts, evals y guardrails.
+**Estado:** la CLI clasifica con Gemini, Claude o mock y registra métricas. Prompts comparados con evals reales (`evals/results/REPORT.md`); por defecto Claude Haiku 5.5 con v2. Faltan guardrails y extras.
 
 ## Cómo se construyó
 

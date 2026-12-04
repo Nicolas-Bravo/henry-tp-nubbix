@@ -160,4 +160,9 @@ Un commit por paso, solo cuando su criterio se cumple.
 - Paso 4: v3 (chain-of-thought escrito) queda solo para Gemini, porque Claude Haiku 5.5 lo rechaza como
   extracción de razonamiento. Se agregó el manejo de rechazos del proveedor: sin reintento, resultado
   `model_refusal`.
+- Paso 4: los ejemplos de v2 se escribieron antes de medir v1 (todavía no había dataset): salen de cruces
+  previstos y no de fallas observadas, a diferencia de la hipótesis de 2.5.
 - Paso 5: se divide en dos commits, primero dataset y runner (referencias fijadas) y después las corridas.
+- Después de ver desarrollo y reservados (casi todo 100 %), se agregó un set de desafío de 16 casos,
+  commiteado antes de correrlo. No reemplaza al dataset ni cambia la regla de elección.
+- Por la regla de elección, el proveedor y prompt por defecto pasan a ser Claude Haiku 5.5 y v2.
